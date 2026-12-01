@@ -95,12 +95,22 @@
         gap: 10px;
         padding: 10px 16px;
         margin-bottom: 16px;
-        background: rgba(255, 193, 7, 0.12);
-        border: 1px solid rgba(255, 193, 7, 0.3);
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background: #2f2712;
+        border: 1px solid rgba(255, 193, 7, 0.45);
         border-radius: 8px;
-        color: var(--text);
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+        color: #ffd54f;
         font-size: 13px;
         font-weight: 500;
+      }
+      .light-theme .wait-banner {
+        background: #fdf3cf;
+        border-color: rgba(240, 180, 0, 0.55);
+        color: #5c4510;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
       }
       .wait-banner .alfresco-icon {
         display: flex;
