@@ -14,10 +14,10 @@ There is **no test suite, lint, CI, or build step**. Verification is: launch the
 ## Architecture
 
 - **Python backend** (`mgr/server.py`, 1343 lines): `http.server` stdlib + third-party `requests`; all Docker via `subprocess.run`. No framework, no build.
-- **JS frontend** (`mgr/static/index.html`, 2948 lines): vanilla JS, zero deps, dark/light CSS variables. Renders via `innerHTML`.
+- **JS frontend** (`mgr/static/index.html`, 2958 lines): vanilla JS, zero deps, dark/light CSS variables. Renders via `innerHTML`.
 - **Compose files**: `docker-compose.yaml` (18 services) + `commons/base.yaml` (traefik routing labels). No compiled assets.
 - **MCP server**: `wildsalfmcp` container exposes SSE at `http://localhost:8000/sse` (`.vscode/mcp.json`). `.openmcp/connection.json` is a separate machine-local streamable-HTTP client (`http://localhost:8000/mcp`).
-- **Install directories map to containers**: `installs/content/` → alfresco (`amps/`, `webapps/alfresco`); `installs/share/` → share (`amps_share/`, `webapps/share`). The `old/`, `installs/old/` dirs are legacy scripts — not maintained.
+- **Install directories map to containers**: `installs/content/` → alfresco (`amps/`, `webapps/alfresco`); `installs/share/` → share (`amps_share/`, `webapps/share`). The `old/`, `installs/old/`, `installs/aux/` dirs hold legacy/unreferenced test scripts — not maintained, not scanned by the server.
 
 ## Dependencies (no manifest)
 
@@ -46,6 +46,7 @@ There is **no test suite, lint, CI, or build step**. Verification is: launch the
 
 ## Version sync & rollback
 
+- **Gotcha**: despite the repo name, `docker-compose.yaml` pins the **Governance** images (`alfresco-governance-repository-community:26.2.0`, `alfresco-governance-share-community:26.2.0`), while the upstream sync templates (`community-compose.yaml`) carry plain **Community** images. Running the version sync for `alfresco`/`share` will therefore always propose a governance → community replacement — don't apply those rows blindly.
 - Frontend (`syncComposeVersions()` in `index.html`, header button and Compose Config tab) fetches the upstream `community-compose.yaml` / `commons/base.yaml` templates directly in the browser, diffs `image:` lines of name-matched services (after stripping `docker.io/` prefix), and writes only the applied rows via `POST /api/compose` (per-service `{service, before, after}` changes).
 - Every write snapshots into `mgr/data/compose_rollback.json` (last 20 entries, with full `prevContent`). `GET /api/rollback` lists history; `POST /api/rollback` restores one service or the whole snapshot — image-line lookup is done against the **current** file, so it stays correct after hand-edits.
 - `mgr/update_compose.py` + `GET /api/update-compose` is the legacy/unwired path (the UI does not call it). It rewrites local `docker-compose.yaml` from the remote template while preserving local-only custom services, writes `docker-compose.yaml.bak` first, and requires `pyyaml` + `requests`.
@@ -55,7 +56,7 @@ There is **no test suite, lint, CI, or build step**. Verification is: launch the
 - **Refresh**: auto-refresh every 5 s, accelerating to 1 s during pending start/stop/restart via `startFastRefreshUntil()`.
 - **Health probes**: Alfresco → `curl ... http://localhost:8080/alfresco/api/-default-/public/alfresco/versions/1/probes/-ready-`; Share → `curl ... http://localhost:8080/share`.
 - **Quay.io login**: `docker login quay.io --password-stdin`. Images checked via `docker compose config --images` filtered to `quay.io/`.
-- **Properties editor**: reads/writes `data/services/content/alfresco-global.properties` (bind-mounted into the container).
+- **Properties editor**: reads/writes `data/services/content/alfresco-global.properties` (bind-mounted into the container). `data/services/` also holds bind-mounted config for other services: `openwebui/webui.db`, `bitnamildap/init.ldif`, `email/` — editing those files affects profile-gated services.
 - **File upload**: base64 in JSON body (no multipart parser — `http.server` limitation).
 - **CORS**: all responses include `Access-Control-Allow-Origin: *`.
 - **Services ordering**: `alfresco` (0) then `share` (1) first, then alphabetical.
@@ -64,8 +65,8 @@ There is **no test suite, lint, CI, or build step**. Verification is: launch the
 
 | File | Contents |
 |------|----------|
-| `CLAUDE.md` | Full API endpoint table, frontend state model, service listing — **stale line numbers/counts** (says 1080/2394 lines, 12 scenes); prefer this file's numbers |
-| `README.md` | UI walkthrough, feature docs, tech notes (says 12 scenes; actually 14) |
+| `CLAUDE.md` | Full API endpoint table (still the canonical reference), frontend state model, service listing — **stale**: says 1080/2394 lines, "Community 26.1", and lists only 2 `donotstart` services (there are 6); prefer this file's numbers |
+| `README.md` | UI walkthrough, feature docs, tech notes (says 12 demo scenes; `DEMO_SCRIPT.md` actually has 14) |
 | `DEMO_SCRIPT.md` | 14-scene video demo walkthrough |
 | `MEMORY.md` | Development history and decisions (session memory — not authoritative) |
 
