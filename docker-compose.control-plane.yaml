@@ -1,0 +1,50 @@
+# Control Plane — dockerized mode.
+#
+# This compose file runs the control-plane server itself as a container, on the
+# same Docker daemon that hosts the managed Alfresco stack. It is deliberately
+# kept separate from the managed `docker-compose.yaml` so the manager and the
+# managed stack never share a lifecycle (the UI could otherwise stop/restart the
+# very container serving the UI).
+#
+# Path strategy: the project is bind-mounted at the SAME absolute path it has on
+# the host (${PROJECT_DIR}). That is what lets the in-container `docker compose`
+# CLI resolve the managed stack's relative bind paths (./data/..., ./installs/...)
+# to paths the Docker daemon recognises on the host. ${PROJECT_DIR} is exported
+# by start.sh before this file is read.
+#
+# Usage (normally via ./start.sh --docker):
+#   PROJECT_DIR="$(pwd)" docker compose -f docker-compose.control-plane.yaml up -d --build
+
+services:
+  control-plane:
+    build:
+      context: .
+      dockerfile: mgr/Dockerfile
+    # Run the server from the mounted project root so relative imports/paths
+    # (mgr/server.py derives PROJECT_ROOT from __file__) resolve correctly.
+    working_dir: ${PROJECT_DIR:?set PROJECT_DIR before running docker compose}
+    command: python3 mgr/server.py
+    # The server binds 0.0.0.0:9700 and probes/controls sibling containers via
+    # the Docker socket. No host network needed: it reaches other containers
+    # through `docker exec`/`docker compose`, not through published ports.
+    ports:
+      - "9700:9700"
+    volumes:
+      # Docker daemon access (read container state, exec, cp, compose).
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Mirror the host project dir at the same absolute path inside the
+      # container so the daemon and the in-container CLI agree on paths.
+      - ${PROJECT_DIR}:${PROJECT_DIR}
+      # Persist `docker login` (quay.io) across restarts, isolated from the
+      # host's own ~/.docker config. The CLI only ever writes config.json here.
+      - control-plane-docker-config:/root/.docker
+    environment:
+      # Used only to label containers with the project origin.
+      - CONTROL_PLANE_PROJECT_DIR=${PROJECT_DIR}
+    # Explicit so removal is predictable; state lives in the named volumes.
+    restart: unless-stopped
+
+# Named volume for docker login state, declared at top level so its lifecycle
+# is independent of the control-plane container.
+volumes:
+  control-plane-docker-config:

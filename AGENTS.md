@@ -3,19 +3,37 @@
 ## Quick start
 
 ```bash
-./start.sh                                # Control plane at http://localhost:9700 + opens browser (macOS)
-python3 mgr/server.py                     # Control plane only (no auto-open)
+./start.sh                                # Ask bare/docker, then launch the control plane (http://localhost:9700; macOS opens browser)
+./start.sh --bare                       # Launch the control-plane server directly on the host
+./start.sh --docker                     # Launch the control-plane server in a container
+python3 mgr/server.py                     # Control plane only (no auto-open, no prompt)
 docker compose up -d                      # Start all 12 default (non-profile-gated) services
 docker compose --profile donotstart up -d # Also start the 6 profile-gated services (see below)
 ```
 
 There is **no test suite, lint, CI, or build step**. Verification is: launch the server and exercise endpoints / the UI. No `requirements.txt` — see Dependencies.
 
+## Control plane launch modes
+
+`start.sh` launches the control-plane server itself either **bare** (default) or **dockerized**. Both modes talk to the same Docker daemon and manage the same stack; the difference is only where the control-plane server runs.
+
+- **Bare**: `python3 mgr/server.py` runs directly on the host; the script blocks on it, so Ctrl+C and the lifecycle stay tied to the terminal.
+- **Dockerized** (`./start.sh --docker`): `docker compose -f docker-compose.control-plane.yaml up -d --build` builds `mgr/Dockerfile` and runs the server in a container. The container is managed by the Docker daemon, so it keeps running after the script exits.
+
+With no mode flag and a terminal on stdin, the script prompts interactively (`1` = bare, `2` = docker; empty input = bare). Explicit flags `--bare`/`-b` and `--docker`/`-d` skip the prompt; non-interactive runs (piped stdin) default to bare.
+
+The dockerized mode is deliberately kept separate from the managed `docker-compose.yaml` so the manager and the managed stack never share a lifecycle (the UI could otherwise stop/restart the very container serving the UI).
+
+- **Path strategy**: the project is bind-mounted into the container at the **same absolute path** it has on the host (`${PROJECT_DIR}`, exported by `start.sh` before the compose file is read). That is what lets the in-container `docker compose` CLI resolve the managed stack's relative bind paths (`./data/...`, `./installs/...`) to paths the daemon recognises.
+- **Image**: runtime-only (`python:3.12-slim` + Docker CLI/compose plugin + `requests`); the control-plane source is **not** baked in — it is bind-mounted at runtime, so edits on the host are exactly what runs.
+- **Docker access**: `/var/run/docker.sock` is mounted; the server controls sibling containers via `docker exec`/`docker compose`, not through published ports. Only port `9700` is published.
+- **Docker login state**: a named volume `control-plane-docker-config` persists the quay.io `docker login` config inside the container, isolated from the host's own `~/.docker`.
+
 ## Architecture
 
 - **Python backend** (`mgr/server.py`, 1343 lines): `http.server` stdlib + third-party `requests`; all Docker via `subprocess.run`. No framework, no build.
 - **JS frontend** (`mgr/static/index.html`, 2958 lines): vanilla JS, zero deps, dark/light CSS variables. Renders via `innerHTML`.
-- **Compose files**: `docker-compose.yaml` (18 services) + `commons/base.yaml` (traefik routing labels). No compiled assets.
+- **Compose files**: `docker-compose.yaml` (18 services, the managed stack) + `commons/base.yaml` (traefik routing labels) + `docker-compose.control-plane.yaml` (runs the control-plane server itself as a container; see launch modes above) + `mgr/Dockerfile` (runtime-only image for it). No compiled assets.
 - **MCP server**: `wildsalfmcp` container exposes SSE at `http://localhost:8000/sse` (`.vscode/mcp.json`). `.openmcp/connection.json` is a separate machine-local streamable-HTTP client (`http://localhost:8000/mcp`).
 - **Install directories map to containers**: `installs/content/` → alfresco (`amps/`, `webapps/alfresco`); `installs/share/` → share (`amps_share/`, `webapps/share`). The `old/`, `installs/old/`, `installs/aux/` dirs hold legacy/unreferenced test scripts — not maintained, not scanned by the server.
 

@@ -14,7 +14,14 @@ https://connect.hyland.com/t5/alfresco-blog/alfresco-community-edition-26-1-rele
 ./start.sh
 ```
 
-Opens http://localhost:9700 with a Hyland-branded header. On page load, Docker presence is checked. If Docker is unavailable, an overlay prompts accordingly:
+The script asks which mode to run the control plane in:
+
+- **bare** (default) — the server runs directly on the host (`python3 mgr/server.py`)
+- **docker** — the server runs in a container (`docker-compose.control-plane.yaml`)
+
+You can skip the prompt with `./start.sh --bare` or `./start.sh --docker` (short forms `-b` / `-d`). Non-interactive runs (piped stdin) default to bare.
+
+Either way it opens http://localhost:9700 with a Hyland-branded header. On page load, Docker presence is checked. If Docker is unavailable, an overlay prompts accordingly:
 
 - **Docker not installed** — shows a **Download Docker Desktop** link (opens docker.com) and a **Check Again** button.
 - **Docker not running** — shows **Launch Docker** (opens Docker Desktop) and **Check Again** buttons, then polls until Docker is ready.
