@@ -1,0 +1,3 @@
+# Python dependencies for the control plane (mgr/server.py).
+# Installed automatically by start.sh (bare mode) before the server starts.
+requests>=2.31.0

@@ -37,10 +37,10 @@ The dockerized mode is deliberately kept separate from the managed `docker-compo
 - **MCP server**: `wildsalfmcp` container exposes SSE at `http://localhost:8000/sse` (`.vscode/mcp.json`). `.openmcp/connection.json` is a separate machine-local streamable-HTTP client (`http://localhost:8000/mcp`).
 - **Install directories map to containers**: `installs/content/` → alfresco (`amps/`, `webapps/alfresco`); `installs/share/` → share (`amps_share/`, `webapps/share`). The `old/`, `installs/old/`, `installs/aux/` dirs hold legacy/unreferenced test scripts — not maintained, not scanned by the server.
 
-## Dependencies (no manifest)
+## Dependencies (`mgr/requirements.txt`)
 
-- `requests` — required at import time; already present here.
-- `pyyaml` — **not installed** in the default `python3`. Only needed by the legacy `mgr/update_compose.py` / `GET /api/update-compose` path (`_compare_base_yaml()` degrades to a no-op without it). The **Update Versions** button / Compose Config tab in the UI does **not** need it (`syncComposeVersions()`/`syncComposeFile()` → pure frontend diff → `POST /api/compose`). Confirm with `python3 -c "import yaml"`; `python3 -m pip install pyyaml` if needed.
+- `requests` — required at import time by `mgr/server.py`. Pinned in `mgr/requirements.txt`, which `start.sh` (bare mode) installs via `pip3`/`pip` before launching the server.
+- `pyyaml` — **not** in requirements.txt and **not installed** in the default `python3`. Only needed by the legacy `mgr/update_compose.py` / `GET /api/update-compose` path (`_compare_base_yaml()` degrades to a no-op without it). The **Update Versions** button / Compose Config tab in the UI does **not** need it (`syncComposeVersions()`/`syncComposeFile()` → pure frontend diff → `POST /api/compose`). Confirm with `python3 -c "import yaml"`; `python3 -m pip install pyyaml` if needed.
 - No other third-party packages. Frontend is dependency-free.
 
 ## Docker service model

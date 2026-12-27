@@ -91,6 +91,25 @@ if [ "$MODE" = "docker" ]; then
   docker compose -f "$COMPOSE_FILE" up -d --build
 else
   echo "Starting Alfresco Control Plane (bare)..."
+
+  # Install Python dependencies (see mgr/requirements.txt) before launching.
+  REQ_FILE="mgr/requirements.txt"
+  if [ -f "$REQ_FILE" ]; then
+    if command -v pip3 >/dev/null 2>&1; then
+      PIP_CMD=pip3
+    elif command -v pip >/dev/null 2>&1; then
+      PIP_CMD=pip
+    else
+      PIP_CMD=""
+    fi
+    if [ -n "$PIP_CMD" ]; then
+      echo "Installing Python dependencies ($PIP_CMD install -r $REQ_FILE)..."
+      "$PIP_CMD" install -r "$REQ_FILE"
+    else
+      echo "WARNING: pip/pip3 not found — skipping dependency install." >&2
+    fi
+  fi
+
   python3 mgr/server.py &
   SERVER_PID=$!
 fi
