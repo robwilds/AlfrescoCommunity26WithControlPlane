@@ -1,0 +1,1 @@
+'/Applications/Splash.app/Contents/Resources/splash/python/bin/python3' '-I' '-B' '-u' '/Applications/Splash.app/Contents/Resources/splash/install/launcher.py' 'opencode' '--port' '8000'
